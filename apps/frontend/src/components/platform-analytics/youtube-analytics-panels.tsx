@@ -23,6 +23,8 @@ type DemographicsPayload = {
   age: DemoBarItem[];
   gender: DemoBarItem[];
   country: DemoBarItem[];
+  /** Zernio's own fixed window — it ignores the page's date selector here. */
+  dateRange?: { startDate?: string; endDate?: string };
 };
 
 type FrequencyPayload = {
@@ -102,6 +104,8 @@ const useYoutubeDemographics = (integrationId: string, date: number) => {
         age: Array.isArray(body?.age) ? body.age : [],
         gender: Array.isArray(body?.gender) ? body.gender : [],
         country: Array.isArray(body?.country) ? body.country : [],
+        // Zernio's own window, which ignores the page's date selector.
+        dateRange: body?.dateRange,
       };
     },
     {
@@ -238,12 +242,19 @@ const AgeGenderCountry: FC<{ integrationId: string; date: number }> = ({
   const age = data?.age || [];
   const gender = data?.gender || [];
   const country = data?.country || [];
+  // Zernio ignores the page's date selector for demographics and always returns
+  // its own ~90-day window, from signed-in viewers only. Say so, rather than let
+  // the "7 Days" filter above imply these numbers match it.
+  const range = data?.dateRange;
+  const demoCaption = range?.startDate
+    ? `${range.startDate} to ${range.endDate} · signed-in viewers only`
+    : t('signed_in_viewers_only', 'Signed-in viewers only');
 
   return (
     <>
       <PanelShell
         title={t('audience_age', 'Audience age')}
-        subtitle={t('share_of_viewers_percent', 'Share of viewers (%)')}
+        subtitle={`${t('share_of_viewers_percent', 'Share of viewers (%)')} · ${demoCaption}`}
       >
         {age.length === 0 ? (
           <PanelEmpty
@@ -270,7 +281,7 @@ const AgeGenderCountry: FC<{ integrationId: string; date: number }> = ({
 
       <PanelShell
         title={t('audience_gender', 'Audience gender')}
-        subtitle={t('share_of_viewers_percent', 'Share of viewers (%)')}
+        subtitle={`${t('share_of_viewers_percent', 'Share of viewers (%)')} · ${demoCaption}`}
       >
         {gender.length === 0 ? (
           <PanelEmpty
@@ -297,7 +308,7 @@ const AgeGenderCountry: FC<{ integrationId: string; date: number }> = ({
 
       <PanelShell
         title={t('top_countries', 'Top countries')}
-        subtitle={t('viewer_counts', 'Viewer counts')}
+        subtitle={`${t('views_by_country', 'Views by country')} · ${demoCaption}`}
         wide
       >
         {country.length === 0 ? (
@@ -429,6 +440,11 @@ const ContentDecayPanel: FC<{ integrationId: string; date: number }> = ({
           <ChartSocial
             data={chartData}
             color="blue"
+            // Exactly 7 buckets: merging would pair each with itself and label
+            // the axis "0-6h - 0-6h".
+            raw
+            showAxes
+            valueSuffix="%"
             key={`content-decay-${date}-${chartData.length}`}
           />
         </div>
@@ -534,6 +550,8 @@ const RetentionPanel: FC<{ integrationId: string }> = ({ integrationId }) => {
                   data={chartData}
                   color="green"
                   raw
+                  showAxes
+                  valueSuffix="%"
                   key={`retention-${selectedId}`}
                 />
               </div>

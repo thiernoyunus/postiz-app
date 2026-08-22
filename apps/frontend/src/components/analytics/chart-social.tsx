@@ -34,8 +34,22 @@ export const ChartSocial: FC<{
    * has 100 points) where averaging would destroy the shape.
    */
   raw?: boolean;
+  /**
+   * Draw the x and y axes. Off by default because the metric cards use this as a
+   * sparkline, but a full-size analytical chart is unreadable without a scale.
+   */
+  showAxes?: boolean;
+  /** Unit appended to y-axis ticks when axes are shown, e.g. '%'. */
+  valueSuffix?: string;
 }> = (props) => {
-  const { data, color = 'purple', cumulative = false, raw = false } = props;
+  const {
+    data,
+    color = 'purple',
+    cumulative = false,
+    raw = false,
+    showAxes = false,
+    valueSuffix = '',
+  } = props;
   const [mode] = useCookie('mode', 'dark');
 
   const list = useMemo(() => {
@@ -106,13 +120,28 @@ export const ChartSocial: FC<{
             // A running total never starts near zero, so forcing a zero baseline
             // flattens the line into a solid block and hides the trend.
             beginAtZero: !cumulative,
-            display: false,
+            display: showAxes,
+            grid: {
+              display: showAxes,
+              color: mode === 'dark' ? '#2b2b2b' : '#e7e9eb',
+            },
+            ticks: {
+              color: mode === 'dark' ? '#9c9c9c' : '#777',
+              font: { size: 11 },
+              callback: (value) => `${value}${valueSuffix}`,
+            },
           },
           x: {
-            display: false,
+            display: showAxes,
+            grid: { display: false },
             ticks: {
-              stepSize: 10,
-              maxTicksLimit: 7,
+              color: mode === 'dark' ? '#9c9c9c' : '#777',
+              font: { size: 11 },
+              // No custom callback: chart.js resolves category labels itself.
+              // Overriding it here is what printed 0,1,2 on the bar charts.
+              autoSkip: true,
+              maxTicksLimit: 8,
+              maxRotation: 0,
             },
           },
         },

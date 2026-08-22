@@ -528,6 +528,12 @@ export type YoutubeDemographicsPayload = {
   age: DemoBarItem[];
   gender: DemoBarItem[];
   country: DemoBarItem[];
+  /**
+   * Zernio ignores the requested range here and always returns its own fixed
+   * ~90-day window, so the page's date selector does not apply. Passed through
+   * so the panel can say which period it is actually showing.
+   */
+  dateRange?: { startDate?: string; endDate?: string };
 };
 
 export type YoutubeFrequencyPayload = {
@@ -611,7 +617,9 @@ export async function getYoutubeDemographics(
   const { since, until } = rangeFromDays(dateParam);
   const qs = `accountId=${encodeURIComponent(account._id)}&since=${since}&until=${until}`;
 
-  let payload: DemographicsResponse | null = null;
+  let payload: (DemographicsResponse & {
+    dateRange?: { startDate?: string; endDate?: string };
+  }) | null = null;
   try {
     payload = await zernioFetch<DemographicsResponse>(
       env,
@@ -628,6 +636,7 @@ export async function getYoutubeDemographics(
     gender: mapDemoBars(demo?.gender),
     // Absolute counts — ranking is the point; take top 10 descending.
     country: mapDemoBars(demo?.country, { sortDesc: true, topN: 10 }),
+    ...(payload?.dateRange ? { dateRange: payload.dateRange } : {}),
   };
 }
 
