@@ -141,6 +141,30 @@ function collectMedia(values: PostValue | undefined): ZernioMediaItem[] {
   return items;
 }
 
+/**
+ * Postiz keeps per-channel choices in `settings`; Zernio expects them on the
+ * platform entry as `platformSpecificData`. Without this an Instagram Story is
+ * sent as a feed post, and Zernio rejects the 9:16 image for being outside the
+ * feed aspect-ratio range.
+ *
+ * ponytail: only the settings that change what gets published are mapped.
+ * Collaborators, audio, user tags and the like are still dropped.
+ */
+function platformDataFor(
+  slug: string,
+  settings: Record<string, any> | undefined
+): Record<string, unknown> | null {
+  if (!settings) return null;
+
+  if (slug === 'instagram') {
+    // Postiz offers 'post' | 'story' (instagram.dto.ts). Anything else is a
+    // feed post, which is Zernio's default, so only 'story' needs sending.
+    return settings.post_type === 'story' ? { contentType: 'story' } : null;
+  }
+
+  return null;
+}
+
 function platformSlugForAccount(
   accountId: string,
   accounts: ZernioAccount[]
@@ -551,11 +575,19 @@ export async function createOrUpdateFromPostiz(env: Env, body: CreatePostBody) {
       throw err;
     }
 
+    const platformSpecificData = platformDataFor(slug, channel.settings);
+
     const payload: Record<string, unknown> = {
       title: '',
       content,
       mediaItems: media,
-      platforms: [{ platform: slug, accountId }],
+      platforms: [
+        {
+          platform: slug,
+          accountId,
+          ...(platformSpecificData ? { platformSpecificData } : {}),
+        },
+      ],
       timezone: 'UTC',
       tags,
       hashtags: [],
