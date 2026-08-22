@@ -37,7 +37,8 @@
     "docker-build": "./var/docker/docker-build.sh",
     "docker-create": "./var/docker/docker-create.sh",
     "postinstall": "pnpm run prisma-generate",
-    "test": "jest --coverage --detectOpenHandles --reporters=default --reporters=jest-junit"
+    "test": "jest --coverage --detectOpenHandles --reporters=default --reporters=jest-junit",
+    "zernio:hidden": "tsx -e \"import {HIDDEN_PROVIDERS} from './libraries/helpers/src/zernio/platform.map.ts'; console.log('HIDDEN_PROVIDERS='+HIDDEN_PROVIDERS.join(','))\""
   },
   "dependencies": {
     "@ag-ui/mastra": "^1.0.1",
