@@ -261,6 +261,24 @@ async function youtubeChannelAnalytics(
       fallbackDate: until,
     })
   );
+  // Seconds watched per view. Fetched separately: it is not in the default
+  // metric set, and it is requested as a period total on purpose — adding up
+  // daily averages would be meaningless, and the UI's average mode renders a
+  // percentage, which is the wrong unit for seconds.
+  const duration = await fetchInsights(
+    env,
+    `/analytics/youtube/channel-insights?accountId=${encodeURIComponent(
+      accountId
+    )}&since=${since}&until=${until}&metrics=averageViewDuration`
+  );
+  const avgSeconds = duration?.metrics?.averageViewDuration?.total;
+  if (typeof avgSeconds === 'number') {
+    out.push({
+      label: 'Avg View Duration (sec)',
+      data: [{ total: Math.round(avgSeconds), date: until }],
+      percentageChange: 0,
+    });
+  }
 
   return out;
 }
