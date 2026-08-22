@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "postiz-frontend",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "postiz-frontend", "run", "dev"],
+      "port": 4200,
+      "autoPort": false
+    },
+    {
+      "name": "zernio-api",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "zernio-api", "run", "dev"],
+      "port": 3000,
+      "autoPort": false
+    }
+  ]
+}
