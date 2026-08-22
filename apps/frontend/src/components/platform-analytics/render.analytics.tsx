@@ -10,6 +10,8 @@ interface AnalyticsDataItem {
   label: string;
   data: Array<{ total: number; date: string }>;
   average?: boolean;
+  /** Running total (e.g. follower count): show the latest value, never the sum. */
+  cumulative?: boolean;
   percentageChange?: number;
 }
 
@@ -56,7 +58,10 @@ const AnalyticsCard: FC<{
   const colorVariants = ['purple', 'green', 'blue'] as const;
   const color = colorVariants[index % colorVariants.length];
 
-  const hasDataPoints = item.data.length >= 1;
+  // A line needs two points. Some metrics are period totals with no daily
+  // breakdown (Instagram only reports views/engagement that way), and charting
+  // a single point drew an empty graph instead of showing the number.
+  const hasDataPoints = item.data.length >= 2;
 
   return (
     <div className="group relative">
@@ -97,7 +102,12 @@ const AnalyticsCard: FC<{
             {/* Chart */}
             <div className="flex-1 px-[12px] py-[8px]">
               <div className="h-[120px] relative">
-                <ChartSocial data={item.data} color={color} key={`chart-${index}`} />
+                <ChartSocial
+                  data={item.data}
+                  color={color}
+                  cumulative={item.cumulative}
+                  key={`chart-${index}`}
+                />
               </div>
             </div>
 
@@ -218,6 +228,12 @@ export const RenderAnalytics: FC<{
 
   const totals = useMemo(() => {
     return data?.map((p: AnalyticsDataItem) => {
+      // A running total (follower count) must show its latest value. Adding the
+      // daily figures together reported 25,986 followers for an account of 3,252.
+      if (p.cumulative) {
+        const last = p.data[p.data.length - 1]?.total ?? 0;
+        return new Intl.NumberFormat().format(Math.round(last));
+      }
       const value =
         (p?.data.reduce((acc: number, curr: { total: number }) => acc + curr.total, 0) || 0) /
         (p.average ? p.data.length : 1);

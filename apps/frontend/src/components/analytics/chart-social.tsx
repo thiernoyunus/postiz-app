@@ -6,12 +6,20 @@ import { TotalList } from '@gitroom/frontend/components/analytics/stars.and.fork
 import { chunk } from 'lodash';
 import useCookie from 'react-use-cookie';
 
-function mergeDataPoints(data: TotalList[], numPoints: number): TotalList[] {
+function mergeDataPoints(
+  data: TotalList[],
+  numPoints: number,
+  cumulative = false
+): TotalList[] {
   const res = chunk(data, Math.ceil(data.length / numPoints));
   return res.map((row) => {
     return {
       date: `${row[0].date} - ${row?.at(-1)?.date}`,
-      total: row.reduce((acc, curr) => acc + curr.total, 0),
+      // Adding buckets together is right for daily rates (views, reach) but not
+      // for a running total: two days of a 3,252 follower count summed to 6,496.
+      total: cumulative
+        ? row.at(-1)?.total ?? 0
+        : row.reduce((acc, curr) => acc + curr.total, 0),
     };
   });
 }
@@ -19,12 +27,15 @@ function mergeDataPoints(data: TotalList[], numPoints: number): TotalList[] {
 export const ChartSocial: FC<{
   data: TotalList[];
   color?: 'purple' | 'green' | 'blue';
+  /** Running total (follower count): buckets take the latest value, not the sum. */
+  cumulative?: boolean;
 }> = (props) => {
-  const { data, color = 'purple' } = props;
+  const { data, color = 'purple', cumulative = false } = props;
   const [mode] = useCookie('mode', 'dark');
 
   const list = useMemo(() => {
-    const merged = data.length < 7 ? data : mergeDataPoints(data, 7);
+    const merged =
+      data.length < 7 ? data : mergeDataPoints(data, 7, cumulative);
     if (merged.length === 1) {
       return [
         // duplicating single datapoints metrics for chart to display a line on analytics
@@ -33,7 +44,7 @@ export const ChartSocial: FC<{
       ];
     }
     return merged;
-  }, [data]);
+  }, [data, cumulative]);
 
   const ref = useRef<any>(null);
   const chart = useRef<null | DrawChart>(null);
@@ -87,7 +98,9 @@ export const ChartSocial: FC<{
         },
         scales: {
           y: {
-            beginAtZero: true,
+            // A running total never starts near zero, so forcing a zero baseline
+            // flattens the line into a solid block and hides the trend.
+            beginAtZero: !cumulative,
             display: false,
           },
           x: {

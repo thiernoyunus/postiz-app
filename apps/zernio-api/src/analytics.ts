@@ -19,6 +19,8 @@ export type AnalyticsDataItem = {
   data: Array<{ total: number; date: string }>;
   percentageChange?: number;
   average?: boolean;
+  /** Running total (follower count): the UI shows the latest value, not the sum. */
+  cumulative?: boolean;
 };
 
 type MetricBucket = {
@@ -128,6 +130,9 @@ function itemFromBucket(
       data: series,
       percentageChange: opts.stock ? pctFromEndpoints(series) : pctFromSeries(series),
       ...(opts.average ? { average: true } : {}),
+      // `stock` must reach the UI too, or it adds the daily values together and
+      // reports a follower count several times larger than the real one.
+      ...(opts.stock ? { cumulative: true } : {}),
     };
   }
   if (typeof bucket.total === 'number') {
