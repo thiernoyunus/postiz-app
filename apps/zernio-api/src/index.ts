@@ -25,6 +25,10 @@ import {
   type CreatePostBody,
 } from './posts';
 import {
+  getIntegrationAnalytics,
+  getPostAnalytics,
+} from './analytics';
+import {
   deleteMedia,
   listMedia,
   mbLabel,
@@ -570,14 +574,40 @@ app.get('/announcements', (c) =>
   c.json([])
 );
 
-app.get('/analytics/:integration', (c) => c.json([]));
-app.get('/analytics/post/:postId', (c) => c.json([]));
-app.get('/analytics', (c) =>
-  // ponytail: DROP github stars analytics
-  c.json([])
-);
+// Orphaned GitHub-product analytics (no Nest routes) — keep empty stubs.
+app.get('/analytics', (c) => c.json([]));
 app.get('/analytics/trending', (c) => c.json([]));
 app.post('/analytics/stars', (c) => c.json({ list: [], total: 0 }));
+
+// Per-post before /:integration so "post" is never treated as an integration id.
+app.get('/analytics/post/:postId', async (c) => {
+  try {
+    const body = await getPostAnalytics(
+      c.env,
+      c.req.param('postId'),
+      c.req.query('date')
+    );
+    return c.json(body);
+  } catch (e) {
+    console.error('analytics/post failed', e);
+    return c.json([]);
+  }
+});
+
+app.get('/analytics/:integration', async (c) => {
+  try {
+    const body = await getIntegrationAnalytics(
+      c.env,
+      c.req.param('integration'),
+      c.req.query('date')
+    );
+    // Always an array — RenderAnalytics does data.map / data.length.
+    return c.json(Array.isArray(body) ? body : []);
+  } catch (e) {
+    console.error('analytics/:integration failed', e);
+    return c.json([]);
+  }
+});
 
 app.get('/billing/portal', (c) =>
   // ponytail: DROP billing
