@@ -266,6 +266,8 @@ const AgeGenderCountry: FC<{ integrationId: string; date: number }> = ({
         ) : (
           <div className="h-[200px]">
             <ChartBar
+              xTitle={t('share_of_viewers', 'Share of viewers')}
+              yTitle={t('age_bracket', 'Age')}
               key={`age-${date}-${age.map((r) => r.value).join(',')}`}
               horizontal
               valueSuffix="%"
@@ -321,6 +323,8 @@ const AgeGenderCountry: FC<{ integrationId: string; date: number }> = ({
         ) : (
           <div className="h-[280px]">
             <ChartBar
+              xTitle={t('views', 'Views')}
+              yTitle={t('country', 'Country')}
               key={`country-${date}-${country.map((r) => r.value).join(',')}`}
               horizontal
               data={country.map((r) => ({
@@ -552,6 +556,14 @@ const RetentionPanel: FC<{ integrationId: string }> = ({ integrationId }) => {
                   raw
                   showAxes
                   valueSuffix="%"
+                  xTitle={t(
+                    'how_far_through_the_video',
+                    'How far through the video'
+                  )}
+                  yTitle={t(
+                    'viewers_still_watching',
+                    'Viewers still watching'
+                  )}
                   key={`retention-${selectedId}`}
                 />
               </div>
@@ -575,8 +587,9 @@ export const YoutubeAnalyticsPanels: FC<{
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[16px] mt-[16px]">
       <AgeGenderCountry integrationId={integration.id} date={date} />
-      <PostingFrequencyPanel integrationId={integration.id} date={date} />
-      <ContentDecayPanel integrationId={integration.id} date={date} />
+      {/* Content decay and posting-frequency panels removed on request. The
+          worker routes and their components are still here, so re-adding either
+          is a one-line change. */}
       <RetentionPanel integrationId={integration.id} />
     </div>
   );

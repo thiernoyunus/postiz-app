@@ -43,6 +43,9 @@ export const ChartBar: FC<{
   /** Cap the value axis (e.g. 100 for percentages). */
   max?: number;
   valueSuffix?: string;
+  /** Axis titles. Without these a reader cannot tell what either axis measures. */
+  xTitle?: string;
+  yTitle?: string;
 }> = (props) => {
   const {
     data = [],
@@ -50,6 +53,8 @@ export const ChartBar: FC<{
     horizontal = false,
     max,
     valueSuffix = '',
+    xTitle,
+    yTitle,
   } = props;
   const [mode] = useCookie('mode', 'dark');
   const ref = useRef<HTMLCanvasElement | null>(null);
@@ -108,6 +113,12 @@ export const ChartBar: FC<{
             stacked: isStacked,
             beginAtZero: true,
             max: typeof max === 'number' ? max : undefined,
+            title: {
+              display: !!xTitle,
+              text: xTitle || '',
+              color: tickColor,
+              font: { size: 11 },
+            },
             grid: {
               display: horizontal,
               color: gridColor,
@@ -129,6 +140,12 @@ export const ChartBar: FC<{
             stacked: isStacked,
             beginAtZero: true,
             max: !horizontal && typeof max === 'number' ? max : undefined,
+            title: {
+              display: !!yTitle,
+              text: yTitle || '',
+              color: tickColor,
+              font: { size: 11 },
+            },
             grid: {
               display: !horizontal,
               color: gridColor,

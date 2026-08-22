@@ -41,6 +41,9 @@ export const ChartSocial: FC<{
   showAxes?: boolean;
   /** Unit appended to y-axis ticks when axes are shown, e.g. '%'. */
   valueSuffix?: string;
+  /** Axis titles. Without these a reader cannot tell what either axis measures. */
+  xTitle?: string;
+  yTitle?: string;
 }> = (props) => {
   const {
     data,
@@ -49,6 +52,8 @@ export const ChartSocial: FC<{
     raw = false,
     showAxes = false,
     valueSuffix = '',
+    xTitle,
+    yTitle,
   } = props;
   const [mode] = useCookie('mode', 'dark');
 
@@ -121,6 +126,12 @@ export const ChartSocial: FC<{
             // flattens the line into a solid block and hides the trend.
             beginAtZero: !cumulative,
             display: showAxes,
+            title: {
+              display: showAxes && !!yTitle,
+              text: yTitle || '',
+              color: mode === 'dark' ? '#9c9c9c' : '#777',
+              font: { size: 11 },
+            },
             grid: {
               display: showAxes,
               color: mode === 'dark' ? '#2b2b2b' : '#e7e9eb',
@@ -133,6 +144,12 @@ export const ChartSocial: FC<{
           },
           x: {
             display: showAxes,
+            title: {
+              display: showAxes && !!xTitle,
+              text: xTitle || '',
+              color: mode === 'dark' ? '#9c9c9c' : '#777',
+              font: { size: 11 },
+            },
             grid: { display: false },
             ticks: {
               color: mode === 'dark' ? '#9c9c9c' : '#777',
@@ -167,6 +184,10 @@ export const ChartSocial: FC<{
               size: 14,
               weight: 'bold',
             },
+            callbacks: {
+              label: (ctx) =>
+                `${ctx.dataset.label}: ${ctx.formattedValue}${valueSuffix}`,
+            },
           },
         },
       },
@@ -176,7 +197,7 @@ export const ChartSocial: FC<{
           {
             borderColor: colors.border,
             borderWidth: 2,
-            label: 'Total',
+            label: yTitle || 'Total',
             backgroundColor: gradient,
             fill: true,
             data: list.map((row) => row.total),
