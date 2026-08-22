@@ -29,13 +29,18 @@ export const ChartSocial: FC<{
   color?: 'purple' | 'green' | 'blue';
   /** Running total (follower count): buckets take the latest value, not the sum. */
   cumulative?: boolean;
+  /**
+   * Skip the 7-bucket merge. Required for dense curves (e.g. YouTube retention
+   * has 100 points) where averaging would destroy the shape.
+   */
+  raw?: boolean;
 }> = (props) => {
-  const { data, color = 'purple', cumulative = false } = props;
+  const { data, color = 'purple', cumulative = false, raw = false } = props;
   const [mode] = useCookie('mode', 'dark');
 
   const list = useMemo(() => {
     const merged =
-      data.length < 7 ? data : mergeDataPoints(data, 7, cumulative);
+      raw || data.length < 7 ? data : mergeDataPoints(data, 7, cumulative);
     if (merged.length === 1) {
       return [
         // duplicating single datapoints metrics for chart to display a line on analytics
@@ -44,7 +49,7 @@ export const ChartSocial: FC<{
       ];
     }
     return merged;
-  }, [data, cumulative]);
+  }, [data, cumulative, raw]);
 
   const ref = useRef<any>(null);
   const chart = useRef<null | DrawChart>(null);

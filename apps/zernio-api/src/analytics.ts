@@ -471,3 +471,336 @@ export async function getPostAnalytics(
 export function _accountPlatform(account: ZernioAccount | undefined) {
   return account?.platform;
 }
+
+// ---------------------------------------------------------------------------
+// Slice 5 — YouTube audience & performance panels
+// ---------------------------------------------------------------------------
+
+type DemoDimension = { dimension?: string; value?: number };
+
+type DemographicsResponse = {
+  demographics?: {
+    age?: DemoDimension[];
+    gender?: DemoDimension[];
+    country?: DemoDimension[];
+  };
+};
+
+type FrequencyRow = {
+  platform?: string;
+  posts_per_week?: number;
+  avg_engagement_rate?: number;
+  avg_engagement?: number;
+  weeks_count?: number;
+};
+
+type FrequencyResponse = {
+  frequency?: FrequencyRow[];
+};
+
+type DecayBucket = {
+  bucket_order?: number;
+  bucket_label?: string;
+  avg_pct_of_final?: number;
+  post_count?: number;
+};
+
+type DecayResponse = {
+  buckets?: DecayBucket[];
+};
+
+type RetentionPoint = {
+  elapsedVideoTimeRatio?: number;
+  audienceWatchRatio?: number;
+  totalSegmentImpressions?: number;
+};
+
+type RetentionResponse = {
+  title?: string;
+  durationSeconds?: number;
+  scopeStatus?: { hasAnalyticsScope?: boolean };
+  retentionCurve?: RetentionPoint[];
+};
+
+export type DemoBarItem = { label: string; value: number };
+
+export type YoutubeDemographicsPayload = {
+  age: DemoBarItem[];
+  gender: DemoBarItem[];
+  country: DemoBarItem[];
+};
+
+export type YoutubeFrequencyPayload = {
+  frequency: Array<{
+    platform: string;
+    postsPerWeek: number;
+    avgEngagementRate: number;
+    avgEngagement: number;
+    weeksCount: number;
+  }>;
+};
+
+export type YoutubeDecayPayload = {
+  buckets: Array<{
+    bucketOrder: number;
+    bucketLabel: string;
+    avgPctOfFinal: number;
+    postCount: number;
+  }>;
+};
+
+export type YoutubeVideoOption = {
+  videoId: string;
+  title: string;
+};
+
+export type YoutubeVideosPayload = {
+  videos: YoutubeVideoOption[];
+};
+
+export type YoutubeRetentionPayload = {
+  title: string;
+  durationSeconds: number;
+  hasAnalyticsScope: boolean;
+  /** Always an array — UI iterates. Empty when Zernio has nothing. */
+  curve: Array<{ elapsedRatio: number; watchRatio: number }>;
+};
+
+async function resolveYoutubeAccount(
+  env: Env,
+  integrationId: string
+): Promise<ZernioAccount | null> {
+  if (!integrationId || integrationId === 'trending' || integrationId === 'stars') {
+    return null;
+  }
+  const accounts = await listZernioAccounts(env);
+  const account = accounts.find((a) => a._id === integrationId);
+  if (!account || account.platform !== 'youtube') return null;
+  return account;
+}
+
+function mapDemoBars(
+  rows: DemoDimension[] | undefined,
+  opts: { sortDesc?: boolean; topN?: number } = {}
+): DemoBarItem[] {
+  if (!Array.isArray(rows)) return [];
+  let items = rows
+    .filter((r) => typeof r?.dimension === 'string' && typeof r?.value === 'number')
+    .map((r) => ({
+      label: String(r.dimension),
+      value: Number(r.value) || 0,
+    }));
+  if (opts.sortDesc) {
+    items = items.slice().sort((a, b) => b.value - a.value);
+  }
+  if (typeof opts.topN === 'number' && opts.topN > 0) {
+    items = items.slice(0, opts.topN);
+  }
+  return items;
+}
+
+export async function getYoutubeDemographics(
+  env: Env,
+  integrationId: string,
+  dateParam: string | undefined
+): Promise<YoutubeDemographicsPayload> {
+  const empty: YoutubeDemographicsPayload = { age: [], gender: [], country: [] };
+  const account = await resolveYoutubeAccount(env, integrationId);
+  if (!account) return empty;
+
+  const { since, until } = rangeFromDays(dateParam);
+  const qs = `accountId=${encodeURIComponent(account._id)}&since=${since}&until=${until}`;
+
+  let payload: DemographicsResponse | null = null;
+  try {
+    payload = await zernioFetch<DemographicsResponse>(
+      env,
+      `/analytics/youtube/demographics?${qs}`
+    );
+  } catch (e) {
+    if (e instanceof ZernioHttpError) return empty;
+    throw e;
+  }
+
+  const demo = payload?.demographics;
+  return {
+    age: mapDemoBars(demo?.age),
+    gender: mapDemoBars(demo?.gender),
+    // Absolute counts — ranking is the point; take top 10 descending.
+    country: mapDemoBars(demo?.country, { sortDesc: true, topN: 10 }),
+  };
+}
+
+export async function getYoutubeFrequency(
+  env: Env,
+  integrationId: string,
+  dateParam: string | undefined
+): Promise<YoutubeFrequencyPayload> {
+  const empty: YoutubeFrequencyPayload = { frequency: [] };
+  const account = await resolveYoutubeAccount(env, integrationId);
+  if (!account) return empty;
+
+  const { since, until } = rangeFromDays(dateParam);
+  const qs = `accountId=${encodeURIComponent(account._id)}&since=${since}&until=${until}`;
+
+  let payload: FrequencyResponse | null = null;
+  try {
+    payload = await zernioFetch<FrequencyResponse>(
+      env,
+      `/analytics/posting-frequency?${qs}`
+    );
+  } catch (e) {
+    if (e instanceof ZernioHttpError) return empty;
+    throw e;
+  }
+
+  const rows = Array.isArray(payload?.frequency) ? payload!.frequency! : [];
+  return {
+    frequency: rows
+      .filter((r) => typeof r?.posts_per_week === 'number')
+      .map((r) => ({
+        platform: typeof r.platform === 'string' ? r.platform : account.platform,
+        postsPerWeek: Number(r.posts_per_week) || 0,
+        // Rate is already a percentage (e.g. 7.71). Never average averages further.
+        avgEngagementRate: Number(r.avg_engagement_rate) || 0,
+        avgEngagement: Number(r.avg_engagement) || 0,
+        weeksCount: Number(r.weeks_count) || 0,
+      }))
+      .sort((a, b) => a.postsPerWeek - b.postsPerWeek),
+  };
+}
+
+export async function getYoutubeDecay(
+  env: Env,
+  integrationId: string,
+  dateParam: string | undefined
+): Promise<YoutubeDecayPayload> {
+  const empty: YoutubeDecayPayload = { buckets: [] };
+  const account = await resolveYoutubeAccount(env, integrationId);
+  if (!account) return empty;
+
+  const { since, until } = rangeFromDays(dateParam);
+  const qs = `accountId=${encodeURIComponent(account._id)}&since=${since}&until=${until}`;
+
+  let payload: DecayResponse | null = null;
+  try {
+    payload = await zernioFetch<DecayResponse>(
+      env,
+      `/analytics/content-decay?${qs}`
+    );
+  } catch (e) {
+    if (e instanceof ZernioHttpError) return empty;
+    throw e;
+  }
+
+  const rows = Array.isArray(payload?.buckets) ? payload!.buckets! : [];
+  return {
+    buckets: rows
+      .filter(
+        (r) =>
+          typeof r?.bucket_label === 'string' &&
+          typeof r?.avg_pct_of_final === 'number'
+      )
+      .map((r) => ({
+        bucketOrder: Number(r.bucket_order) || 0,
+        bucketLabel: String(r.bucket_label),
+        avgPctOfFinal: Number(r.avg_pct_of_final) || 0,
+        postCount: Number(r.post_count) || 0,
+      }))
+      .sort((a, b) => a.bucketOrder - b.bucketOrder),
+  };
+}
+
+export async function listYoutubeVideos(
+  env: Env,
+  integrationId: string
+): Promise<YoutubeVideosPayload> {
+  const empty: YoutubeVideosPayload = { videos: [] };
+  const account = await resolveYoutubeAccount(env, integrationId);
+  if (!account) return empty;
+
+  let posts: ZernioPost[] = [];
+  try {
+    const data = await zernioFetch<{ posts?: ZernioPost[] }>(
+      env,
+      '/posts?source=external&limit=50'
+    );
+    posts = Array.isArray(data?.posts) ? data.posts! : [];
+  } catch (e) {
+    if (e instanceof ZernioHttpError) return empty;
+    throw e;
+  }
+
+  const videos: YoutubeVideoOption[] = [];
+  const seen = new Set<string>();
+  for (const post of posts) {
+    for (const plat of post.platforms || []) {
+      if (plat.platform !== 'youtube' || !plat.platformPostId) continue;
+      const aid = accountIdOf(plat);
+      // Require a matching account id — never leak another channel's videos.
+      if (!aid || aid !== account._id) continue;
+      const videoId = plat.platformPostId;
+      if (seen.has(videoId)) continue;
+      seen.add(videoId);
+      const rawTitle =
+        (typeof post.title === 'string' && post.title.trim()) ||
+        (typeof post.content === 'string' && post.content.trim()) ||
+        videoId;
+      videos.push({
+        videoId,
+        title: rawTitle.length > 80 ? `${rawTitle.slice(0, 77)}…` : rawTitle,
+      });
+    }
+  }
+  return { videos };
+}
+
+export async function getYoutubeRetention(
+  env: Env,
+  integrationId: string,
+  videoId: string | undefined
+): Promise<YoutubeRetentionPayload> {
+  const empty: YoutubeRetentionPayload = {
+    title: '',
+    durationSeconds: 0,
+    hasAnalyticsScope: false,
+    curve: [],
+  };
+  const account = await resolveYoutubeAccount(env, integrationId);
+  if (!account || !videoId) return empty;
+
+  let payload: RetentionResponse | null = null;
+  try {
+    payload = await zernioFetch<RetentionResponse>(
+      env,
+      `/analytics/youtube/video-retention?accountId=${encodeURIComponent(
+        account._id
+      )}&videoId=${encodeURIComponent(videoId)}`
+    );
+  } catch (e) {
+    if (e instanceof ZernioHttpError) return empty;
+    throw e;
+  }
+
+  const points = Array.isArray(payload?.retentionCurve)
+    ? payload!.retentionCurve!
+    : [];
+
+  return {
+    title: typeof payload?.title === 'string' ? payload.title : '',
+    durationSeconds:
+      typeof payload?.durationSeconds === 'number' ? payload.durationSeconds : 0,
+    hasAnalyticsScope: Boolean(payload?.scopeStatus?.hasAnalyticsScope),
+    curve: points
+      .filter(
+        (p) =>
+          typeof p?.elapsedVideoTimeRatio === 'number' &&
+          typeof p?.audienceWatchRatio === 'number'
+      )
+      .map((p) => ({
+        elapsedRatio: Number(p.elapsedVideoTimeRatio),
+        watchRatio: Number(p.audienceWatchRatio),
+      }))
+      .sort((a, b) => a.elapsedRatio - b.elapsedRatio),
+  };
+}

@@ -27,6 +27,11 @@ import {
 import {
   getIntegrationAnalytics,
   getPostAnalytics,
+  getYoutubeDecay,
+  getYoutubeDemographics,
+  getYoutubeFrequency,
+  getYoutubeRetention,
+  listYoutubeVideos,
 } from './analytics';
 import {
   deleteMedia,
@@ -591,6 +596,81 @@ app.get('/analytics/post/:postId', async (c) => {
   } catch (e) {
     console.error('analytics/post failed', e);
     return c.json([]);
+  }
+});
+
+// Slice 5 — YouTube panels (specific paths before /:integration).
+app.get('/analytics/:integration/demographics', async (c) => {
+  try {
+    return c.json(
+      await getYoutubeDemographics(
+        c.env,
+        c.req.param('integration'),
+        c.req.query('date')
+      )
+    );
+  } catch (e) {
+    console.error('analytics/demographics failed', e);
+    return c.json({ age: [], gender: [], country: [] });
+  }
+});
+
+app.get('/analytics/:integration/frequency', async (c) => {
+  try {
+    return c.json(
+      await getYoutubeFrequency(
+        c.env,
+        c.req.param('integration'),
+        c.req.query('date')
+      )
+    );
+  } catch (e) {
+    console.error('analytics/frequency failed', e);
+    return c.json({ frequency: [] });
+  }
+});
+
+app.get('/analytics/:integration/decay', async (c) => {
+  try {
+    return c.json(
+      await getYoutubeDecay(
+        c.env,
+        c.req.param('integration'),
+        c.req.query('date')
+      )
+    );
+  } catch (e) {
+    console.error('analytics/decay failed', e);
+    return c.json({ buckets: [] });
+  }
+});
+
+app.get('/analytics/:integration/videos', async (c) => {
+  try {
+    return c.json(await listYoutubeVideos(c.env, c.req.param('integration')));
+  } catch (e) {
+    console.error('analytics/videos failed', e);
+    return c.json({ videos: [] });
+  }
+});
+
+app.get('/analytics/:integration/retention', async (c) => {
+  try {
+    return c.json(
+      await getYoutubeRetention(
+        c.env,
+        c.req.param('integration'),
+        c.req.query('videoId')
+      )
+    );
+  } catch (e) {
+    console.error('analytics/retention failed', e);
+    return c.json({
+      title: '',
+      durationSeconds: 0,
+      hasAnalyticsScope: false,
+      curve: [],
+    });
   }
 });
 
