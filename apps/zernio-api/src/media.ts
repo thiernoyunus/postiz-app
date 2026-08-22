@@ -27,9 +27,10 @@ const PAGE_SIZE = 18;
  * through this Worker, so the Cloudflare cap is the real ceiling.
  */
 const MAX_UPLOAD_MB = 100;
-const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
 
-const mb = (bytes: number) => Math.round((bytes / (1024 * 1024)) * 10) / 10;
+export const mbLabel = (bytes: number) =>
+  Math.round((bytes / (1024 * 1024)) * 10) / 10;
 
 export type MediaRow = {
   id: string;
@@ -199,7 +200,7 @@ export async function uploadServer(
     // URL, which needs a frontend change.
     throw Object.assign(
       new Error(
-        `File is ${mb(file.size)}MB. The maximum upload size is ${mb(
+        `File is ${mbLabel(file.size)}MB. The maximum upload size is ${mbLabel(
           MAX_UPLOAD_BYTES
         )}MB.`
       ),

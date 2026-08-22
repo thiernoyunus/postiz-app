@@ -27,9 +27,11 @@ import {
 import {
   deleteMedia,
   listMedia,
+  mbLabel,
   mediaInformation,
   saveMediaFromUrl,
   uploadServer,
+  MAX_UPLOAD_BYTES,
 } from './media';
 
 type AppEnv = { Bindings: Env };
@@ -481,6 +483,22 @@ app.get('/media', async (c) => {
 
 app.post('/media/upload-server', async (c) => {
   try {
+    // Reject on Content-Length BEFORE parsing. parseBody buffers the whole
+    // upload, and a Worker only has ~128MB of memory, so an oversized file
+    // killed the isolate before it could answer — the browser saw a network
+    // error instead of a size message.
+    const declared = Number(c.req.header('content-length') || 0);
+    if (declared > MAX_UPLOAD_BYTES) {
+      return c.json(
+        {
+          message: `File is ${mbLabel(declared)}MB. The maximum upload size is ${mbLabel(
+            MAX_UPLOAD_BYTES
+          )}MB.`,
+        },
+        413
+      );
+    }
+
     const body = await c.req.parseBody({ all: true });
     const raw = body['file'];
     const file = Array.isArray(raw) ? raw[0] : raw;
