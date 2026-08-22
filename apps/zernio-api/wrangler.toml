@@ -1,0 +1,9 @@
+name = "zernio-api"
+main = "src/index.ts"
+compatibility_date = "2024-11-11"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+FRONTEND_URL = "http://localhost:4200"
+# AUTH_EMAIL, AUTH_PASSWORD, JWT_SECRET, ZERNIO_API_KEY, ZERNIO_BASE_URL
+# come from .dev.vars locally (gitignored) — never commit them here.
