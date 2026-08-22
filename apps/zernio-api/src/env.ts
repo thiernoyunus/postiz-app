@@ -5,6 +5,8 @@ export type Env = {
   AUTH_EMAIL: string;
   AUTH_PASSWORD: string;
   FRONTEND_URL: string;
+  /** Cloudflare D1 binding — media library metadata (slice 3). */
+  DB: D1Database;
 };
 
 export const SLICE1_USER = {

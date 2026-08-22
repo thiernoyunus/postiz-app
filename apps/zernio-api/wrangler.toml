@@ -7,3 +7,12 @@ compatibility_flags = ["nodejs_compat"]
 FRONTEND_URL = "http://localhost:4200"
 # AUTH_EMAIL, AUTH_PASSWORD, JWT_SECRET, ZERNIO_API_KEY, ZERNIO_BASE_URL
 # come from .dev.vars locally (gitignored) — never commit them here.
+
+# Local-only D1. database_id is a placeholder UUID so wrangler never needs a
+# Cloudflare account for `wrangler dev` / `d1 migrations apply --local`.
+[[d1_databases]]
+binding = "DB"
+database_name = "zernio-local"
+database_id = "00000000-0000-0000-0000-000000000001"
+preview_database_id = "local-zernio-db"
+migrations_dir = "migrations"

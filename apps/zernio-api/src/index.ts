@@ -24,6 +24,13 @@ import {
   validateCreatePosts,
   type CreatePostBody,
 } from './posts';
+import {
+  deleteMedia,
+  listMedia,
+  mediaInformation,
+  saveMediaFromUrl,
+  uploadServer,
+} from './media';
 
 type AppEnv = { Bindings: Env };
 
@@ -452,9 +459,78 @@ app.delete('/settings/team/:id', (c) => c.json({ ok: true }));
 app.get('/settings/shortlink', (c) => c.json({ shortlink: 'NO' }));
 app.post('/settings/shortlink', (c) => c.json({ shortlink: 'NO' }));
 
-app.get('/media', (c) => c.json({ pages: 0, results: [] }));
-app.delete('/media/:id', (c) => c.json({ ok: true }));
-app.post('/media/save-media', (c) => c.json(false));
+/** Media library (D1 metadata + Zernio R2 bytes). */
+app.get('/media', async (c) => {
+  try {
+    return c.json(await listMedia(c.env, c.req.query('page')));
+  } catch (err: any) {
+    return c.json({ message: err?.message || 'Failed to list media' }, 500);
+  }
+});
+
+app.post('/media/upload-server', async (c) => {
+  try {
+    const body = await c.req.parseBody({ all: true });
+    const raw = body['file'];
+    const file = Array.isArray(raw) ? raw[0] : raw;
+    if (!(file instanceof File)) {
+      return c.json({ message: 'multipart field "file" is required' }, 400);
+    }
+    return c.json(await uploadServer(c.env, file));
+  } catch (err: any) {
+    const status = Number(err?.status);
+    // Pass through any status we deliberately set (4xx client errors, plus 502
+    // for a failed Zernio call). Anything else is a genuine bug -> 500.
+    const code =
+      (status >= 400 && status < 500) || status === 502 ? status : 500;
+    return c.json({ message: err?.message || 'Upload failed' }, code as 500);
+  }
+});
+
+app.post('/media/save-media', async (c) => {
+  let body: {
+    path?: string;
+    url?: string;
+    name?: string;
+    originalName?: string;
+  } = {};
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json(false);
+  }
+  try {
+    const saved = await saveMediaFromUrl(c.env, body);
+    return c.json(saved);
+  } catch (err: any) {
+    return c.json({ message: err?.message || 'save-media failed' }, 500);
+  }
+});
+
+app.post('/media/information', async (c) => {
+  let body: { id?: string } = {};
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ message: 'Invalid body' }, 400);
+  }
+  try {
+    const row = await mediaInformation(c.env, body);
+    if (!row) return c.json({ message: 'Not found' }, 404);
+    return c.json(row);
+  } catch (err: any) {
+    return c.json({ message: err?.message || 'information failed' }, 500);
+  }
+});
+
+app.delete('/media/:id', async (c) => {
+  try {
+    return c.json(await deleteMedia(c.env, c.req.param('id')));
+  } catch (err: any) {
+    return c.json({ message: err?.message || 'Delete failed' }, 500);
+  }
+});
+
 app.get('/media/video-options', (c) => c.json([]));
 
 app.get('/webhooks', (c) => c.json([]));

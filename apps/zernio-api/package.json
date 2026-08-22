@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "wrangler dev --port 3000 --ip 127.0.0.1",
     "deploy": "wrangler deploy",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:migrate:local": "wrangler d1 migrations apply zernio-local --local"
   },
   "dependencies": {
     "hono": "^4.7.2"
