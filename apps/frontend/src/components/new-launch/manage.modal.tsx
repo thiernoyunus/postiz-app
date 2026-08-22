@@ -437,14 +437,29 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       }
 
       if (!dummy) {
-        addEditSets
-          ? addEditSets(data)
-          : await fetch('/posts', {
-              method: 'POST',
-              body: JSON.stringify(data),
-            });
+        if (addEditSets) {
+          addEditSets(data);
+        } else {
+          const res = await fetch('/posts', {
+            method: 'POST',
+            body: JSON.stringify(data),
+          });
 
-        if (!addEditSets) {
+          // The server can still reject a post that the pre-flight check passed
+          // (for example a channel that requires media). The response used to be
+          // discarded and "Added successfully" shown regardless, so a post that
+          // never left the app looked published.
+          if (!res.ok) {
+            const problem = await res.json().catch(() => ({} as any));
+            toaster.show(
+              problem?.message ||
+                t('post_could_not_be_saved', 'Your post could not be saved.'),
+              'warning'
+            );
+            setLoading(false);
+            return;
+          }
+
           mutate();
           toaster.show(
             !existingData.integration
