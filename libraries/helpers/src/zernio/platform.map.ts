@@ -55,3 +55,16 @@ export const HIDDEN_PROVIDERS = ALL_POSTIZ_PROVIDERS.filter(
 
 export const isSupported = (postizIdentifier: string) =>
   postizIdentifier in POSTIZ_TO_ZERNIO;
+
+/**
+ * Channels Zernio refuses to schedule/publish without media.
+ * Used by `/posts/valid` so the composer fails early with the same rule.
+ * Keys are Postiz provider identifiers.
+ */
+export const SCHEDULE_REQUIRES_MEDIA: Record<
+  string,
+  'image' | 'video' | 'any'
+> = {
+  instagram: 'any',
+  youtube: 'video',
+};

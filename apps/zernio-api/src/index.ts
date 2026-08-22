@@ -14,6 +14,16 @@ import {
 } from './auth';
 import { getProviderCatalog } from './catalog';
 import { accountToIntegration, listZernioAccounts } from './zernio';
+import {
+  buildCalendarPosts,
+  buildPostsList,
+  changePostDate,
+  createOrUpdateFromPostiz,
+  deleteByGroup,
+  getGroupPayload,
+  validateCreatePosts,
+  type CreatePostBody,
+} from './posts';
 
 type AppEnv = { Bindings: Env };
 
@@ -297,20 +307,21 @@ app.post('/integrations/:id/time', (c) => c.json({ ok: true }));
 app.post('/integrations/function', (c) => c.json(false));
 app.post('/integrations/mentions', (c) => c.json({ none: true }));
 
-/** Posts — empty calendar for slice 1 (channels are the goal). */
-app.get('/posts', (c) => c.json(minifyPosts({ posts: [] })));
+/** Posts — live Zernio (slice 2). */
+app.get('/posts', async (c) => {
+  const startDate = c.req.query('startDate') || undefined;
+  const endDate = c.req.query('endDate') || undefined;
+  const posts = await buildCalendarPosts(c.env, { startDate, endDate });
+  return c.json(minifyPosts({ posts }));
+});
 
-app.get('/posts/list', (c) =>
-  c.json(
-    minifyPostsList({
-      posts: [],
-      total: 0,
-      page: 0,
-      limit: 100,
-      hasMore: false,
-    })
-  )
-);
+app.get('/posts/list', async (c) => {
+  const page = Number(c.req.query('page') || 0);
+  const limit = Number(c.req.query('limit') || 100);
+  const state = c.req.query('state') || 'all';
+  const data = await buildPostsList(c.env, { page, limit, state });
+  return c.json(minifyPostsList(data));
+});
 
 app.get('/posts/old', (c) => c.json([]));
 app.get('/posts/tags', (c) => c.json({ tags: [] }));
@@ -325,24 +336,85 @@ app.get('/posts/find-slot/:id', (c) =>
   c.json({ date: new Date(Date.now() + 3600_000).toISOString() })
 );
 
-app.get('/posts/group/:group', (c) => c.json([]));
-app.get('/posts/:id', (c) => c.json(null));
+app.get('/posts/group/:group', async (c) => {
+  const payload = await getGroupPayload(c.env, c.req.param('group'));
+  if (!payload) return c.json(null);
+  return c.json(payload);
+});
+
+app.get('/posts/:id', async (c) => {
+  const payload = await getGroupPayload(c.env, c.req.param('id'));
+  if (!payload) return c.json(null);
+  return c.json(payload.posts?.[0] || null);
+});
+
 app.get('/posts/:id/statistics', (c) => c.json({ clicks: 0 }));
 app.get('/posts/:id/missing', (c) => c.json([]));
 
-app.post('/posts', (c) =>
-  // ponytail: scheduling via Zernio comes in a later slice
-  c.json([])
-);
-app.post('/posts/valid', (c) => c.json([]));
+app.post('/posts', async (c) => {
+  let body: CreatePostBody;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ message: 'Invalid body' }, 400);
+  }
+  try {
+    const result = await createOrUpdateFromPostiz(c.env, body);
+    return c.json(result);
+  } catch (err: any) {
+    const status = (err?.status as number) || 500;
+    return c.json(
+      {
+        message: err?.message || 'Failed to create post',
+        provider: err?.provider,
+        name: err?.name,
+      },
+      status as 400
+    );
+  }
+});
+
+app.post('/posts/valid', async (c) => {
+  let body: CreatePostBody;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json([], 400);
+  }
+  const results = await validateCreatePosts(c.env, body);
+  return c.json(results);
+});
+
 app.post('/posts/should-shortlink', (c) => c.json({ ask: false }));
 app.post('/posts/separate-posts', async (c) => {
   // ponytail: naive split stub
   const body = await c.req.json().catch(() => ({ content: '' }));
   return c.json({ posts: [body.content || ''] });
 });
-app.delete('/posts/:group', (c) => c.json({ ok: true }));
-app.put('/posts/:id/date', (c) => c.json({ ok: true }));
+
+app.delete('/posts/:group', async (c) => {
+  await deleteByGroup(c.env, c.req.param('group'));
+  return c.json({ ok: true });
+});
+
+app.put('/posts/:id/date', async (c) => {
+  let body: { date?: string; action?: string; republish?: boolean } = {};
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ message: 'Invalid body' }, 400);
+  }
+  try {
+    // Default action must be 'update' (must NOT republish).
+    if (!body.action) body.action = 'update';
+    return c.json(await changePostDate(c.env, c.req.param('id'), body));
+  } catch (err: any) {
+    const status = (err?.status as number) || 500;
+    // Frontend treats HTTP 500 as drag-drop failure.
+    return c.json({ message: err?.message || 'Failed to change date' }, status as 500);
+  }
+});
+
 app.put('/posts/:id/release-id', (c) => c.json({ ok: true }));
 app.post('/posts/:id/comments', (c) => c.json({ id: 'stub' }));
 

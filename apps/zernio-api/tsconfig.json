@@ -14,5 +14,9 @@
       "@gitroom/helpers/*": ["../../libraries/helpers/src/*"]
     }
   },
-  "include": ["src/**/*.ts", "../../libraries/helpers/src/zernio/**/*.ts", "../../libraries/helpers/src/utils/posts.list.minify.ts"]
+  "include": [
+    "src/**/*.ts",
+    "../../libraries/helpers/src/zernio/**/*.ts",
+    "../../libraries/helpers/src/utils/posts.list.minify.ts"
+  ]
 }
