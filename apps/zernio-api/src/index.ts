@@ -355,7 +355,9 @@ app.get('/posts/:id', async (c) => {
   return c.json(payload.posts?.[0] || null);
 });
 
-app.get('/posts/:id/statistics', (c) => c.json({ clicks: 0 }));
+// ponytail: shortlink click tracking is not wired up. `clicks` must stay an
+// ARRAY — statistics.tsx maps over it, so a number crashes the modal.
+app.get('/posts/:id/statistics', (c) => c.json({ clicks: [] }));
 app.get('/posts/:id/missing', (c) => c.json([]));
 
 app.post('/posts', async (c) => {
@@ -436,7 +438,16 @@ app.post('/signatures', (c) => c.json({ id: 'stub-sig' }));
 app.put('/signatures/:id', (c) => c.json({ id: c.req.param('id') }));
 app.delete('/signatures/:id', (c) => c.json({ ok: true }));
 
-app.get('/notifications', (c) => c.json({ total: 0 }));
+// ponytail: no notification store. The bell panel reads `notifications` and
+// `lastReadNotifications` from THIS route (not /notifications/list), so all
+// three fields have to be here or the dropdown throws on .map().
+app.get('/notifications', (c) =>
+  c.json({
+    total: 0,
+    lastReadNotifications: new Date().toISOString(),
+    notifications: [],
+  })
+);
 app.get('/notifications/list', (c) =>
   c.json({ lastReadNotifications: new Date().toISOString(), notifications: [] })
 );
