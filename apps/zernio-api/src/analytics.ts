@@ -229,6 +229,18 @@ async function youtubeChannelAnalytics(
     if (item && Array.isArray(item.data)) out.push(item);
   };
 
+  // channel-insights only reports subscribers gained and lost, never the total.
+  // The running count comes from /accounts/follower-stats instead.
+  out.push(
+    ...(await genericFollowerAnalytics(
+      env,
+      accountId,
+      since,
+      until,
+      'Subscribers'
+    ))
+  );
+
   push(itemFromBucket('Views', insights?.metrics?.views, { fallbackDate: until }));
   push(
     itemFromBucket(
@@ -258,7 +270,8 @@ async function genericFollowerAnalytics(
   env: Env,
   accountId: string,
   since: string,
-  until: string
+  until: string,
+  label = 'Followers'
 ): Promise<AnalyticsDataItem[]> {
   try {
     const data = await zernioFetch<FollowerStatsResponse>(
@@ -275,9 +288,11 @@ async function genericFollowerAnalytics(
     }));
     return [
       {
-        label: 'Followers',
+        label,
         data: series,
         percentageChange: pctFromEndpoints(series),
+        // Running total — without this the UI adds the daily counts together.
+        cumulative: true,
       },
     ];
   } catch {
