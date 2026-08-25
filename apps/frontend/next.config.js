@@ -45,6 +45,7 @@ const nextConfig = {
     ];
   },
   async rewrites() {
+    const posthogHost = process.env.NEXT_PUBLIC_POSTHOG_HOST;
     return [
       {
         source: '/uploads/:path*',
@@ -53,6 +54,16 @@ const nextConfig = {
             ? '/api/uploads/:path*'
             : '/404',
       },
+      // Reverse proxy for PostHog so browser analytics is sent first-party and
+      // is not dropped by ad blockers. Only active when a PostHog host is set.
+      ...(posthogHost
+        ? [
+            {
+              source: '/ingest/:path*',
+              destination: `${posthogHost}/:path*`,
+            },
+          ]
+        : []),
     ];
   },
 };
