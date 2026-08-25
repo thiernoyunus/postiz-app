@@ -13,7 +13,8 @@ export const PHProvider: FC<{
       return;
     }
     posthog.init(phkey, {
-      api_host: host,
+      api_host: '/ingest',
+      ui_host: host,
       person_profiles: 'identified_only',
       capture_pageview: false, // Disable automatic pageview capture, as we capture manually
     });
